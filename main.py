@@ -157,8 +157,11 @@ def solve_case(items, W, sum_w, sum_v):
 
 
 def main():
-    in_dir = "/input"
-    out_dir = "/output"
+    # The harness mounts the case under /input and /output in Docker;
+    # under the process driver it hands the same directories through
+    # MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR instead.  Honor both.
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     name = None
     for entry in os.listdir(in_dir):
         if os.path.isfile(in_dir + "/" + entry):
