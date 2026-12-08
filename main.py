@@ -48,10 +48,11 @@ def cap_dp(items, W):
     dp = [0] * (W + 1)
     d = dp
     for w, v in items:
-        for c in range(W, w - 1, -1):
-            nv = d[c - w] + v
-            if nv > d[c]:
-                d[c] = nv
+        # Slice assignment: the right-hand side is built entirely from
+        # the old row before assignment, so each item is still used at
+        # most once, but the comprehension runs faster than a reverse
+        # range loop.  zip(d[w:], d) pairs d[c] with d[c - w].
+        d[w:] = [a if a >= b + v else b + v for a, b in zip(d[w:], d)]
     return d[W]
 
 
@@ -61,10 +62,14 @@ def val_dp(items, W, total_v):
     dp[0] = 0
     d = dp
     for w, v in items:
-        for s in range(total_v, v - 1, -1):
-            nw = d[s - v] + w
-            if nw < d[s]:
-                d[s] = nw
+        if v == 0:
+            # A value-0 item never changes the answer; skip it so the
+            # slice below never runs with v == 0.
+            continue
+        # As in cap_dp: the comprehension reads only the old row, so
+        # each item is used at most once.  zip(d[v:], d) pairs d[s]
+        # with d[s - v].
+        d[v:] = [a if a <= b + w else b + w for a, b in zip(d[v:], d)]
     for s in range(total_v, -1, -1):
         if d[s] <= W:
             return s
@@ -106,10 +111,16 @@ def mitm(items, W):
     rws, rvs = _prune(_enumerate(items[half:]), W)
     lws, lvs = _prune(_enumerate(items[:half]), W)
     best = 0
-    for w, v in zip(lws, lvs):
-        j = bisect_right(rws, W - w) - 1
+    # The pairing is symmetric: iterate the smaller pruned list and
+    # binary-search into the larger one, whichever side that is.
+    if len(lws) <= len(rws):
+        small_ws, small_vs, big_ws, big_vs = lws, lvs, rws, rvs
+    else:
+        small_ws, small_vs, big_ws, big_vs = rws, rvs, lws, lvs
+    for w, v in zip(small_ws, small_vs):
+        j = bisect_right(big_ws, W - w) - 1
         if j >= 0:
-            tot = v + rvs[j]
+            tot = v + big_vs[j]
             if tot > best:
                 best = tot
     return best
